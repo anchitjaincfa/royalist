@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
-import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { SimulatedBadge } from "@/components/simulated-badge";
 import { RevenueCalculator } from "@/app/ops/_components/revenue-calculator";
 import { formatCentsAsUsd } from "@/app/ops/_lib/format";
@@ -41,7 +41,7 @@ export default async function OpsDashboardPage() {
   const admin = await requireAdmin();
   if (!admin) redirect("/ops/sign-in");
 
-  const supabase = createSupabaseServiceRoleClient();
+  const supabase = await createSupabaseServerClient();
 
   const [casesResult, partiesResult, projectionResult, recoveredResult] = await Promise.all([
     supabase.schema("royalist").from("cases").select("id, subject_party_id"),
