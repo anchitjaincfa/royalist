@@ -1,10 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { RoyaltySourceAdapter } from "@/lib/adapters/types";
-import type {
-  RoyaltySearchResult,
-  AgentRunRecord,
-  AgentRunStepRecord,
-} from "@/lib/types";
+import type { RoyaltySearchResult, AgentRunRecord } from "@/lib/types";
 
 /**
  * Reads pre-seeded, versioned demo fixtures via the public Supabase RPCs.
@@ -27,32 +23,23 @@ export class SimulatedAdapter implements RoyaltySourceAdapter {
     }));
   }
 
+  /**
+   * Uses the get_public_agent_trace RPC (not a direct table read) — the
+   * underlying agent_runs/agent_run_steps tables are owner-only under RLS,
+   * but /trace is a public demo page, so this narrow RPC (returning only
+   * synthetic fixture data, exactly like search_royalty_records does)
+   * exposes exactly what the trace viewer needs to both anonymous
+   * visitors and the signed-in owner alike.
+   */
   async getAgentTrace(caseId: string): Promise<AgentRunRecord | null> {
     const supabase = await createSupabaseServerClient();
-    const { data: run, error: runError } = await supabase
+    const { data, error } = await supabase
       .schema("royalist")
-      .from("agent_runs")
-      .select("*")
-      .eq("case_id", caseId)
-      .order("started_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .rpc("get_public_agent_trace", { p_case_id: caseId });
 
-    if (runError) throw runError;
-    if (!run) return null;
+    if (error) throw error;
+    if (!data) return null;
 
-    const { data: steps, error: stepsError } = await supabase
-      .schema("royalist")
-      .from("agent_run_steps")
-      .select("*")
-      .eq("agent_run_id", run.id)
-      .order("created_at", { ascending: true });
-
-    if (stepsError) throw stepsError;
-
-    return {
-      ...run,
-      steps: (steps ?? []) as AgentRunStepRecord[],
-    } as AgentRunRecord;
+    return data as unknown as AgentRunRecord;
   }
 }
