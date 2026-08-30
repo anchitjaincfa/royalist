@@ -1,0 +1,39 @@
+{
+  "name": "royalist",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Royalist — a simulated royalty-rights casework sandbox. Demo/portfolio build; not a real recovery service.",
+  "engines": {
+    "node": "22.x"
+  },
+  "packageManager": "npm@12.0.2",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "npm run typecheck && npm run lint && npm run test"
+  },
+  "dependencies": {
+    "next": "16.3.3",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "@supabase/supabase-js": "2.112.4",
+    "@supabase/ssr": "0.12.5",
+    "zod": "4.5.4"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "tailwindcss": "4.3.3",
+    "@tailwindcss/postcss": "4.3.3",
+    "postcss": "8.4.49",
+    "eslint": "10.9.1",
+    "eslint-config-next": "16.3.3",
+    "vitest": "4.1.11",
+    "@types/node": "26.4.0",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.5"
+  }
+}
