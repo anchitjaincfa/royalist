@@ -23,9 +23,10 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 async function resolveDemoCaseId(): Promise<string | null> {
   try {
     const supabase = await createSupabaseServerClient();
-    const { data } = await supabase.schema("royalist").from("cases").select("id").limit(1);
-    const rows = (data ?? []) as Array<{ id: string }>;
-    return rows[0]?.id ?? null;
+    const { data } = await supabase
+      .schema("royalist")
+      .rpc("get_demo_trace_case_id");
+    return (data as string | null) ?? null;
   } catch {
     return null;
   }
