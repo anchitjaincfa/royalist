@@ -1,44 +1,88 @@
 import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-const bodySchema = z.object({
-  email: z.string(),
-  consent: z.boolean(),
-  // honeypot field — real visitors never fill this in
-  middle_name: z.string().optional().default(""),
+/**
+ * Name of the honeypot field submitted by the waitlist form. Must match
+ * app/attorneys/_lib/waitlist-form.tsx. Real visitors never fill this in;
+ * a non-empty value marks the request as bot traffic.
+ */
+const HONEYPOT_FIELD = "middle_name";
+
+const waitlistSchema = z.object({
+  email: z.email(),
+  consent: z.literal(true),
 });
 
-/**
- * No SUPABASE_SERVICE_ROLE_KEY is configured in this deployment, so this
- * route never uses a service-role client. Instead it calls the
- * `royalist.submit_waitlist_signup` SECURITY DEFINER RPC over the regular
- * anon-key client — the RPC does the honeypot check, email validation, and
- * 24h de-dup inside Postgres, and is the only way to write to
- * `waitlist_signups` (anon has no direct INSERT grant on that table).
- */
-export async function POST(request: Request) {
-  let parsed;
+const GENERIC_ERROR =
+  "Please enter a valid email address and accept the consent checkbox.";
+const SERVER_ERROR = "Something went wrong. Please try again.";
+
+/** Successful, honeypot-tripped response — looks identical to a real signup. */
+function honeypotOkResponse() {
+  return NextResponse.json({ ok: true, status: "added" });
+}
+
+export async function POST(request: NextRequest) {
+  let body: unknown;
   try {
-    parsed = bodySchema.parse(await request.json());
+    body = await request.json();
   } catch {
-    return NextResponse.json({ ok: false, error: "invalid_request" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: GENERIC_ERROR },
+      { status: 400 }
+    );
   }
 
+  if (typeof body !== "object" || body === null) {
+    return NextResponse.json(
+      { ok: false, error: GENERIC_ERROR },
+      { status: 400 }
+    );
+  }
+
+  // Honeypot check first, and independent of the rest of the body's shape:
+  // a bot that fills every field (including garbage in `email`) should
+  // still get a normal-looking success response, never a validation error.
+  const honeypotValue = (body as Record<string, unknown>)[HONEYPOT_FIELD];
+  if (typeof honeypotValue === "string" && honeypotValue.trim().length > 0) {
+    return honeypotOkResponse();
+  }
+
+  const parsed = waitlistSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { ok: false, error: GENERIC_ERROR },
+      { status: 400 }
+    );
+  }
+
+  const { email, consent } = parsed.data;
+
+  // No service-role key is configured in this deployment. The
+  // royalist.submit_waitlist_signup RPC (SECURITY DEFINER) does the
+  // honeypot/consent/email validation, 24h de-dup, and insert entirely
+  // inside Postgres, so the plain anon-key client is sufficient and safe —
+  // anon has no direct INSERT grant on waitlist_signups at all.
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.schema("royalist").rpc("submit_waitlist_signup", {
-    p_email: parsed.email,
-    p_consent: parsed.consent,
-    p_honeypot: parsed.middle_name,
-  });
+  const { data, error } = await supabase.schema("royalist").rpc(
+    "submit_waitlist_signup",
+    { p_email: email, p_consent: consent, p_honeypot: "" }
+  );
 
   if (error) {
-    return NextResponse.json({ ok: false, error: "server_error" }, { status: 500 });
+    return NextResponse.json({ ok: false, error: SERVER_ERROR }, { status: 500 });
   }
 
-  if (data && data.ok === false) {
-    return NextResponse.json(data, { status: 400 });
+  const result = data as { ok: boolean; status?: string; error?: string };
+
+  if (!result.ok) {
+    return NextResponse.json(
+      { ok: false, error: GENERIC_ERROR },
+      { status: 400 }
+    );
   }
 
-  return NextResponse.json(data ?? { ok: true, status: "added" });
+  return NextResponse.json({ ok: true, status: result.status ?? "added" });
 }
