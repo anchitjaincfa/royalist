@@ -1,6 +1,24 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { RoyaltySourceAdapter } from "@/lib/adapters/types";
-import type { RoyaltySearchResult, AgentRunRecord } from "@/lib/types";
+import type {
+  RoyaltySearchResult,
+  AgentRunRecord,
+  RoyaltySource,
+  RoyaltyRecordStatus,
+} from "@/lib/types";
+
+/** Raw shape returned by the search_royalty_records RPC, before the
+ *  `simulation: true` marker is attached. */
+interface SearchRoyaltyRecordsRow {
+  royalty_record_id: string;
+  source: RoyaltySource;
+  title: string;
+  party_name: string;
+  confidence_score: number;
+  evidence_note: string;
+  estimated_amount_cents: number;
+  status: RoyaltyRecordStatus;
+}
 
 /**
  * Reads pre-seeded, versioned demo fixtures via the public Supabase RPCs.
@@ -17,7 +35,7 @@ export class SimulatedAdapter implements RoyaltySourceAdapter {
 
     if (error) throw error;
 
-    return (data ?? []).map((row) => ({
+    return ((data ?? []) as SearchRoyaltyRecordsRow[]).map((row) => ({
       ...row,
       simulation: true as const,
     }));
