@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
-import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { SimulatedBadge } from "@/components/simulated-badge";
 import { formatCentsAsUsd } from "@/app/ops/_lib/format";
 import { STATE_LABELS } from "@/app/ops/_lib/case-state";
@@ -78,7 +78,7 @@ export default async function CaseDetailPage({
   const admin = await requireAdmin();
   if (!admin) redirect("/ops/sign-in");
 
-  const supabase = createSupabaseServiceRoleClient();
+  const supabase = await createSupabaseServerClient();
 
   const { data: caseData } = await supabase
     .schema("royalist")
