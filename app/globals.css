@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1c1a17;
+  --color-parchment: #faf6ee;
+  --color-brass: #a9762f;
+  --color-brass-dark: #7a5420;
+  --color-simulated: #b3261e;
+}
+
+body {
+  background-color: var(--color-parchment);
+  color: var(--color-ink);
+}
